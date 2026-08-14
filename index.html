@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Task Manager</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --border: #30363d;
+    --text: #e6edf3;
+    --text-secondary: #8b949e;
+    --accent: #58a6ff;
+    --high: #f85149;
+    --medium: #d29922;
+    --low: #3fb950;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding: 24px;
+  }
+  .container { max-width: 600px; margin: 0 auto; }
+  h1 { text-align: center; font-size: 28px; margin-bottom: 24px; }
+
+  /* Stats */
+  .stats-row { display: flex; gap: 12px; margin-bottom: 20px; }
+  .stat-box {
+    flex: 1; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px; text-align: center;
+  }
+  .stat-box .label { font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+  .stat-box .value { font-size: 20px; font-weight: 600; }
+
+  /* Form */
+  .form-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 18px; margin-bottom: 20px;
+  }
+  .form-row { display: flex; gap: 10px; margin-bottom: 12px; }
+  input, select {
+    background: var(--bg); border: 1px solid var(--border); color: var(--text);
+    padding: 10px 12px; border-radius: 6px; font-size: 14px;
+  }
+  input[type="text"] { flex: 1; }
+  input:focus, select:focus { outline: none; border-color: var(--accent); }
+  button.add-btn {
+    width: 100%; padding: 12px; background: var(--accent); color: #0d1117;
+    border: none; border-radius: 6px; font-weight: 600; font-size: 14px; cursor: pointer;
+  }
+  button.add-btn:hover { opacity: 0.9; }
+
+  /* Filters */
+  .filter-row { display: flex; gap: 8px; margin-bottom: 16px; }
+  .filter-btn {
+    flex: 1; padding: 8px; border-radius: 6px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text-secondary); cursor: pointer; font-size: 13px;
+  }
+  .filter-btn.active { background: var(--accent); color: #0d1117; border-color: var(--accent); }
+
+  /* Task list */
+  .task {
+    display: flex; align-items: center; gap: 12px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 14px 16px; margin-bottom: 10px;
+  }
+  .task.completed .task-text { text-decoration: line-through; color: var(--text-secondary); }
+  .checkbox {
+    width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--border);
+    cursor: pointer; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+  }
+  .checkbox.checked { background: var(--accent); border-color: var(--accent); }
+  .checkbox.checked::after { content: "✓"; color: #0d1117; font-size: 12px; font-weight: 700; }
+  .task-content { flex: 1; }
+  .task-text { font-size: 14px; margin-bottom: 4px; }
+  .priority-tag {
+    font-size: 11px; padding: 2px 8px; border-radius: 10px; display: inline-block;
+  }
+  .priority-high { background: rgba(248,81,73,0.15); color: var(--high); }
+  .priority-medium { background: rgba(210,153,34,0.15); color: var(--medium); }
+  .priority-low { background: rgba(63,185,80,0.15); color: var(--low); }
+  .delete-btn {
+    background: none; border: none; color: var(--text-secondary);
+    cursor: pointer; font-size: 16px; padding: 4px;
+  }
+  .delete-btn:hover { color: var(--high); }
+  .empty-state { text-align: center; color: var(--text-secondary); padding: 30px 0; font-size: 14px; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>✅ Task Manager</h1>
+
+  <div class="stats-row">
+    <div class="stat-box">
+      <div class="label">Total</div>
+      <div class="value" id="totalCount">0</div>
+    </div>
+    <div class="stat-box">
+      <div class="label">Active</div>
+      <div class="value" id="activeCount">0</div>
+    </div>
+    <div class="stat-box">
+      <div class="label">Completed</div>
+      <div class="value" id="completedCount">0</div>
+    </div>
+  </div>
+
+  <div class="form-card">
+    <div class="form-row">
+      <input type="text" id="taskInput" placeholder="What needs to be done?">
+      <select id="priorityInput">
+        <option value="high">High</option>
+        <option value="medium" selected>Medium</option>
+        <option value="low">Low</option>
+      </select>
+    </div>
+    <button class="add-btn" onclick="addTask()">Add task</button>
+  </div>
+
+  <div class="filter-row">
+    <button class="filter-btn active" id="filterAll" onclick="setFilter('all')">All</button>
+    <button class="filter-btn" id="filterActive" onclick="setFilter('active')">Active</button>
+    <button class="filter-btn" id="filterCompleted" onclick="setFilter('completed')">Completed</button>
+  </div>
+
+  <div id="taskList"></div>
+</div>
+
+<script>
+  let tasks = JSON.parse(localStorage.getItem('tasks')) || [];
+  let currentFilter = 'all';
+
+  function setFilter(filter) {
+    currentFilter = filter;
+    document.getElementById('filterAll').classList.toggle('active', filter === 'all');
+    document.getElementById('filterActive').classList.toggle('active', filter === 'active');
+    document.getElementById('filterCompleted').classList.toggle('active', filter === 'completed');
+    render();
+  }
+
+  function addTask() {
+    const input = document.getElementById('taskInput');
+    const priority = document.getElementById('priorityInput').value;
+    const text = input.value.trim();
+
+    if (!text) {
+      alert('Please enter a task.');
+      return;
+    }
+
+    tasks.push({
+      id: Date.now(),
+      text: text,
+      priority: priority,
+      completed: false
+    });
+
+    localStorage.setItem('tasks', JSON.stringify(tasks));
+    input.value = '';
+    render();
+  }
+
+  function toggleTask(id) {
+    tasks = tasks.map(t => t.id === id ? { ...t, completed: !t.completed } : t);
+    localStorage.setItem('tasks', JSON.stringify(tasks));
+    render();
+  }
+
+  function deleteTask(id) {
+    tasks = tasks.filter(t => t.id !== id);
+    localStorage.setItem('tasks', JSON.stringify(tasks));
+    render();
+  }
+
+  function render() {
+    document.getElementById('totalCount').textContent = tasks.length;
+    document.getElementById('activeCount').textContent = tasks.filter(t => !t.completed).length;
+    document.getElementById('completedCount').textContent = tasks.filter(t => t.completed).length;
+
+    let filtered = tasks;
+    if (currentFilter === 'active') filtered = tasks.filter(t => !t.completed);
+    if (currentFilter === 'completed') filtered = tasks.filter(t => t.completed);
+
+    const list = document.getElementById('taskList');
+    if (filtered.length === 0) {
+      list.innerHTML = '<div class="empty-state">No tasks here.</div>';
+      return;
+    }
+
+    list.innerHTML = filtered.slice().reverse().map(t => `
+      <div class="task ${t.completed ? 'completed' : ''}">
+        <div class="checkbox ${t.completed ? 'checked' : ''}" onclick="toggleTask(${t.id})"></div>
+        <div class="task-content">
+          <div class="task-text">${t.text}</div>
+          <span class="priority-tag priority-${t.priority}">${t.priority}</span>
+        </div>
+        <button class="delete-btn" onclick="deleteTask(${t.id})">✕</button>
+      </div>
+    `).join('');
+  }
+
+  render();
+</script>
+
+</body>
+</html>
